@@ -345,7 +345,6 @@ export async function postSale(input: PostSaleInput): Promise<PostSaleResult> {
           updatedAt: now,
         })
       }
-
       await db.salesInvoices.add(invoice)
       await db.salesLines.bulkAdd(salesLines)
 
