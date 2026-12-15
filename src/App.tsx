@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import './App.css'
 import './app/navigation.css'
 
@@ -13,6 +13,10 @@ import PricingPage from './features/pricing/PricingPage'
 import SalesPage from './features/sales/SalesPage'
 import CustomersPage from './features/customers/CustomersPage'
 import ReportsPage from './features/reports/ReportsPage'
+import ExpensesPage from './features/expenses/ExpensesPage'
+
+const SuppliersPage = lazy(() => import('./features/suppliers/SuppliersPage'))
+const CashbookPage = lazy(() => import('./features/cashbook/CashbookPage'))
 
 const pages = [
   'Categories',
@@ -26,6 +30,9 @@ const pages = [
   'Sales & Billing',
   'Customers & Receivables',
   'Reports',
+  'Expenses',
+  'Suppliers & Payables',
+  'Cashbook',
 ] as const
 
 type PageName = (typeof pages)[number]
@@ -57,6 +64,20 @@ function App() {
         return <CustomersPage />
       case 'Reports':
         return <ReportsPage />
+      case 'Expenses':
+        return <ExpensesPage />
+      case 'Suppliers & Payables':
+        return (
+          <Suspense fallback={<p className="catalog-description">Loading supplier payables…</p>}>
+            <SuppliersPage />
+          </Suspense>
+        )
+      case 'Cashbook':
+        return (
+          <Suspense fallback={<p className="catalog-description">Loading cashbook…</p>}>
+            <CashbookPage />
+          </Suspense>
+        )
     }
   }
 

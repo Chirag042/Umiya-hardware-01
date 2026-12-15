@@ -1,0 +1,250 @@
+.suppliers-page {
+  display: grid;
+  gap: 20px;
+}
+
+.suppliers-heading h2 {
+  margin: 0;
+  font-size: 1.7rem;
+}
+
+.suppliers-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 330px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.suppliers-sidebar,
+.suppliers-main {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+}
+
+.suppliers-card {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.suppliers-card h3 {
+  margin: 0;
+}
+
+.suppliers-label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.suppliers-label input,
+.suppliers-label select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: inherit;
+  background: white;
+}
+
+.suppliers-label input:focus,
+.suppliers-label select:focus {
+  outline: 2px solid #bfdbfe;
+  border-color: var(--primary);
+}
+
+.suppliers-list {
+  display: grid;
+  max-height: 400px;
+  overflow: auto;
+}
+
+.suppliers-list-row {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 10px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  color: inherit;
+  background: white;
+  cursor: pointer;
+  text-align: left;
+}
+
+.suppliers-list-row:hover,
+.suppliers-list-row.is-selected {
+  background: #f8fafc;
+}
+
+.suppliers-list-row span,
+.suppliers-muted,
+.suppliers-ledger-heading p,
+.suppliers-invoice-heading span {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.suppliers-submit,
+.suppliers-secondary {
+  min-height: 40px;
+  padding: 9px 13px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.suppliers-submit {
+  color: white;
+  background: var(--primary);
+}
+
+.suppliers-secondary {
+  color: #334155;
+  background: #f1f5f9;
+}
+
+.suppliers-submit:disabled,
+.suppliers-secondary:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.suppliers-ledger-heading,
+.suppliers-invoice-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.suppliers-ledger-heading > div:first-child,
+.suppliers-invoice-heading > div {
+  display: grid;
+  gap: 4px;
+}
+
+.suppliers-balance {
+  display: grid;
+  gap: 4px;
+  text-align: right;
+}
+
+.suppliers-balance span {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.suppliers-balance strong {
+  font-size: 1.3rem;
+}
+
+.suppliers-summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 7px 12px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.suppliers-summary dt {
+  color: var(--muted);
+}
+
+.suppliers-summary dd {
+  margin: 0;
+  text-align: right;
+}
+
+.suppliers-invoices {
+  display: grid;
+  gap: 12px;
+}
+
+.suppliers-invoice {
+  display: grid;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: #fbfdff;
+}
+
+.suppliers-invoice-heading > strong {
+  white-space: nowrap;
+}
+
+.suppliers-payment-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.suppliers-payment-history span {
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.8rem;
+}
+
+.suppliers-payment-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.suppliers-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.suppliers-error,
+.suppliers-success,
+.suppliers-note {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.suppliers-error {
+  color: #b91c1c;
+}
+
+.suppliers-success {
+  color: #166534;
+}
+
+.suppliers-note {
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+@media (max-width: 760px) {
+  .suppliers-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 480px) {
+  .suppliers-payment-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .suppliers-ledger-heading {
+    flex-direction: column;
+  }
+
+  .suppliers-balance {
+    text-align: left;
+  }
+}

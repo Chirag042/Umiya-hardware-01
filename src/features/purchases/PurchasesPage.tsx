@@ -96,6 +96,11 @@ function PurchasesPage() {
     [],
   )
 
+  const suppliers = useLiveQuery(
+    () => db.suppliers.orderBy('name').toArray(),
+    [],
+  )
+
   const recentPurchases = useLiveQuery(
     () => db.purchases.orderBy('purchaseDate').reverse().limit(10).toArray(),
     [],
@@ -402,9 +407,15 @@ function PurchasesPage() {
               <input
                 value={supplierName}
                 onChange={(event) => setSupplierName(event.target.value)}
+                list="purchase-supplier-accounts"
                 maxLength={150}
                 required
               />
+              <datalist id="purchase-supplier-accounts">
+                {(suppliers ?? []).map((supplier) => (
+                  <option key={supplier.id} value={supplier.name} />
+                ))}
+              </datalist>
             </label>
 
             <label className="purchase-label">

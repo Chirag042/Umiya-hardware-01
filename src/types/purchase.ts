@@ -10,6 +10,7 @@ export type ExpenseAllocationMethod =
 
 export interface Purchase {
   id: string
+  supplierId?: string
   supplierName: string
   supplierInvoiceNumber?: string
   purchaseDate: string
