@@ -29,6 +29,40 @@ describe('allocatePurchaseExpense', () => {
     ])
   })
 
+  it('allocates by weight and volume with exact paise totals', () => {
+    expect(
+      allocatePurchaseExpense('100.00', 'weight', [
+        { ...makeLine('heavy', '0'), weight: '3' },
+        { ...makeLine('light', '0'), weight: '1' },
+      ]),
+    ).toEqual([
+      { lineId: 'heavy', allocatedAmount: '75.00' },
+      { lineId: 'light', allocatedAmount: '25.00' },
+    ])
+
+    expect(
+      allocatePurchaseExpense('40.00', 'volume', [
+        { ...makeLine('small-volume', '0'), volume: '1' },
+        { ...makeLine('large-volume', '0'), volume: '4' },
+      ]),
+    ).toEqual([
+      { lineId: 'small-volume', allocatedAmount: '8.00' },
+      { lineId: 'large-volume', allocatedAmount: '32.00' },
+    ])
+  })
+
+  it('preserves fractional bases up to twelve decimal places', () => {
+    expect(
+      allocatePurchaseExpense('1.00', 'weight', [
+        { ...makeLine('tiny-a', '0'), weight: '0.000000000001' },
+        { ...makeLine('tiny-b', '0'), weight: '0.000000000002' },
+      ]),
+    ).toEqual([
+      { lineId: 'tiny-a', allocatedAmount: '0.33' },
+      { lineId: 'tiny-b', allocatedAmount: '0.67' },
+    ])
+  })
+
   it('distributes paise rounding deterministically and exactly', () => {
     const result = allocatePurchaseExpense('0.05', 'equal', [
       makeLine('line-z', '1'),

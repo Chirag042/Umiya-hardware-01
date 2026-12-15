@@ -14,6 +14,7 @@ import SalesPage from './features/sales/SalesPage'
 import CustomersPage from './features/customers/CustomersPage'
 import ReportsPage from './features/reports/ReportsPage'
 import ExpensesPage from './features/expenses/ExpensesPage'
+import StockAlertsPage from './features/inventory/StockAlertsPage'
 
 const SuppliersPage = lazy(() => import('./features/suppliers/SuppliersPage'))
 const CashbookPage = lazy(() => import('./features/cashbook/CashbookPage'))
@@ -37,6 +38,7 @@ const pages = [
   'Suppliers & Payables',
   'Cashbook',
   'Backup & Restore',
+  'Stock Alerts',
 ] as const
 
 type PageName = (typeof pages)[number]
@@ -88,6 +90,8 @@ function App() {
             <DataManagementPage />
           </Suspense>
         )
+      case 'Stock Alerts':
+        return <StockAlertsPage />
     }
   }
 

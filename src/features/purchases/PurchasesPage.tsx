@@ -7,10 +7,7 @@ import { postPurchase } from '../../lib/purchaseService'
 import type { ExpenseAllocationMethod } from '../../types/purchase'
 import './purchases.css'
 
-type SupportedAllocationMethod = Exclude<
-  ExpenseAllocationMethod,
-  'weight' | 'volume'
->
+type SupportedAllocationMethod = ExpenseAllocationMethod
 
 interface PurchaseLineDraft {
   id: string
@@ -39,6 +36,8 @@ const allocationOptions: {
 }[] = [
   { value: 'purchase_value', label: 'By purchase value' },
   { value: 'quantity', label: 'By quantity' },
+  { value: 'weight', label: 'By weight (kg)' },
+  { value: 'volume', label: 'By volume (L)' },
   { value: 'equal', label: 'Equally per line' },
   { value: 'manual', label: 'Manual per line' },
 ]
@@ -196,10 +195,25 @@ function PurchasesPage() {
             .toDecimalPlaces(6, Decimal.ROUND_HALF_UP)
         : new Decimal(0)
 
+    const weightPerPurchaseUnit = product?.weightPerPurchaseUnitKg
+      ? asDecimal(product.weightPerPurchaseUnitKg, quantityPattern)
+      : undefined
+    const volumePerPurchaseUnit = product?.volumePerPurchaseUnitL
+      ? asDecimal(product.volumePerPurchaseUnitL, quantityPattern)
+      : undefined
+
     return {
       product,
       lineValue,
       stockQuantity,
+      weightBasis:
+        quantity && weightPerPurchaseUnit
+          ? quantity.times(weightPerPurchaseUnit).toFixed(12)
+          : undefined,
+      volumeBasis:
+        quantity && volumePerPurchaseUnit
+          ? quantity.times(volumePerPurchaseUnit).toFixed(12)
+          : undefined,
       tax: tax ?? new Decimal(0),
       recoverableTax: recoverableTax ?? new Decimal(0),
     }
@@ -226,6 +240,8 @@ function PurchasesPage() {
           lineId: line.id,
           purchaseValue: values.lineValue.toFixed(2),
           quantity: values.stockQuantity.toFixed(6),
+          weight: values.weightBasis,
+          volume: values.volumeBasis,
           manualAmount: expense.manualAmountsByLine[line.id] ?? '0',
         }
       })
@@ -584,8 +600,8 @@ function PurchasesPage() {
             <div>
               <h3>Additional expenses</h3>
               <p className="purchase-help">
-                Recoverable tax is excluded from landed cost. Weight/volume allocation
-                is not offered yet because the catalogue does not store those units.
+                Recoverable tax is excluded from landed cost. Weight and volume use
+                each product’s configured kilograms or litres per purchase unit.
               </p>
             </div>
             <button

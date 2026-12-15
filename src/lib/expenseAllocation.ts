@@ -12,7 +12,7 @@ const Basis = Decimal.clone({
 })
 
 const currencyPattern = /^\d+(?:\.\d{1,2})?$/
-const basisPattern = /^\d+(?:\.\d{1,6})?$/
+const basisPattern = /^\d+(?:\.\d{1,12})?$/
 
 export interface ExpenseAllocationLineInput {
   lineId: string
@@ -190,7 +190,7 @@ function getBasis(
 
   if (!basisPattern.test(cleanValue)) {
     throw new Error(
-      `The ${method} basis for purchase line ${line.lineId} must be a non-negative decimal with up to 6 fractional digits.`,
+      `The ${method} basis for purchase line ${line.lineId} must be a non-negative decimal with up to 12 fractional digits.`,
     )
   }
 

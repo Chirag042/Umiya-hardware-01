@@ -38,6 +38,8 @@ export interface Product {
   purchaseUnit: string
   purchaseToStockFactor: string
   minimumStockQuantity: string
+  weightPerPurchaseUnitKg?: string
+  volumePerPurchaseUnitL?: string
   isArchived: boolean
   createdAt: string
   updatedAt: string

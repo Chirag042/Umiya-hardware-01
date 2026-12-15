@@ -376,6 +376,25 @@ function readTableRows(
         )
       }
     }
+    if (tableName === 'products') {
+      for (const field of [
+        'weightPerPurchaseUnitKg',
+        'volumePerPurchaseUnitL',
+      ]) {
+        if (!(field in rawRow)) continue
+        const value = rawRow[field]
+        if (
+          typeof value !== 'string' ||
+          !/^\d+(?:\.\d{1,6})?$/.test(value) ||
+          !Number.isFinite(Number(value)) ||
+          Number(value) <= 0
+        ) {
+          throw new Error(
+            `Backup store "products" row ${index + 1} has an invalid "${field}".`,
+          )
+        }
+      }
+    }
     for (const [field, values] of Object.entries(enumFields[tableName] ?? {})) {
       if (
         typeof rawRow[field] !== 'string' ||

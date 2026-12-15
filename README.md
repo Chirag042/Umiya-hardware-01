@@ -26,6 +26,8 @@ Posted purchases are linked to supplier accounts using normalized supplier names
 
 Purchase returns can be posted from the supplier ledger for purchased stock quantities. Each return requires a unique ID, verifies the remaining purchase quantity and stock unit, removes stock with weighted-average valuation, and creates an idempotent supplier credit that reduces the invoice payable. Returns do not change later supplier payments retroactively.
 
+Additional purchase costs can be allocated by purchase value, stock quantity, weight, volume, equally per line, or manually. Products can optionally store kilograms and litres per purchase unit for weight- and volume-based allocation; each line's basis is calculated from its purchase quantity. A missing measurement blocks posting when that allocation method is selected.
+
 ## Cashbook
 
 The Cashbook combines recorded sale collections, supplier payments, operating expenses, and customer refunds for a selected date range. It reports money received, money paid, and net movement; it is not a bank or cash balance because no opening balance is recorded. Credit sales, unpaid supplier invoices, and returns without an actual refund are not counted as cash transactions.
@@ -33,6 +35,10 @@ The Cashbook combines recorded sale collections, supplier payments, operating ex
 ## Backup and restore
 
 The Backup & Restore page exports all local IndexedDB tables into a versioned JSON backup. Restores validate schema, records, unique keys, and core relationships before replacing local data in one transaction. Backups are not encrypted; protect downloaded files because they contain business and customer information. Restore supports the same database schema version only.
+
+## Stock alerts
+
+The Stock Alerts page compares active products against current movement-ledger quantities and each product’s configured minimum stock quantity. It shows out-of-stock and below-minimum statuses, reorder shortage, and valuation status.
 
 ## Development
 
