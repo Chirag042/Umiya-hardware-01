@@ -2,6 +2,10 @@ import Decimal from 'decimal.js'
 import { db } from './localDb'
 import { calculateSale, type Discount } from './salesCalculations'
 import {
+  normalizeCustomerName,
+  requireCustomerPhone,
+} from './customerFormatting'
+import {
   createEmptyValuation,
   createUnvaluedOpeningStock,
   getAverageUnitCost,
@@ -9,6 +13,7 @@ import {
   type InventoryValuationState,
 } from './weightedAverage'
 import type { Product, StockMovement } from '../types/catalog'
+import type { Customer } from '../types/customer'
 import type {
   PaymentMethod,
   SalePayment,
@@ -32,6 +37,7 @@ export interface PostSaleLineInput {
 export interface PostSaleInput {
   /** Generate once for a checkout attempt and retain if retrying. */
   id: string
+  customerId?: string
   customerName?: string
   customerPhone?: string
   lines: PostSaleLineInput[]
@@ -97,9 +103,21 @@ async function getStockAndValuation(
 
 export async function postSale(input: PostSaleInput): Promise<PostSaleResult> {
   const saleId = input.id.trim()
+  const requestedCustomerId = input.customerId?.trim() || undefined
+  const enteredCustomerName = cleanOptional(input.customerName)
+  const enteredCustomerPhone = cleanOptional(input.customerPhone)
+  const normalizedPhone = requireCustomerPhone(enteredCustomerPhone ?? '')
 
   if (!saleId) {
     throw new Error('Sale ID is required.')
+  }
+
+  if (
+    !requestedCustomerId &&
+    (enteredCustomerName || enteredCustomerPhone) &&
+    !enteredCustomerName
+  ) {
+    throw new Error('Enter a customer name or select a saved customer account.')
   }
 
   if (input.lines.length === 0) {
@@ -130,7 +148,7 @@ export async function postSale(input: PostSaleInput): Promise<PostSaleResult> {
     throw new Error('Amount paid must be a non-negative amount.')
   }
 
-  if (amountPaid.isPositive() && !input.paymentMethod) {
+  if (amountPaid.gt(0) && !input.paymentMethod) {
     throw new Error('Select a payment method for the amount received.')
   }
 
@@ -151,10 +169,51 @@ export async function postSale(input: PostSaleInput): Promise<PostSaleResult> {
       db.salesInvoices,
       db.salesLines,
       db.salePayments,
+      db.customers,
     ],
     async () => {
       if (await db.salesInvoices.get(saleId)) {
         throw new Error('This sale ID has already been used.')
+      }
+
+      let customer: Customer | undefined
+
+      if (requestedCustomerId) {
+        customer = await db.customers.get(requestedCustomerId)
+
+        if (!customer) {
+          throw new Error('Selected customer account was not found.')
+        }
+      } else if (enteredCustomerName) {
+        customer = normalizedPhone
+          ? await db.customers
+              .where('normalizedPhone')
+              .equals(normalizedPhone)
+              .first()
+          : (await db.customers
+              .where('normalizedName')
+              .equals(normalizeCustomerName(enteredCustomerName))
+              .toArray()).find((record) => !record.normalizedPhone)
+
+        if (customer && normalizedPhone) {
+          if (customer.normalizedName !== normalizeCustomerName(enteredCustomerName)) {
+            throw new Error(
+              'This phone number belongs to another customer account. Select that account to continue.',
+            )
+          }
+        } else if (!customer) {
+          const now = new Date().toISOString()
+          customer = {
+            id: crypto.randomUUID(),
+            name: enteredCustomerName,
+            normalizedName: normalizeCustomerName(enteredCustomerName),
+            phone: enteredCustomerPhone,
+            normalizedPhone,
+            createdAt: now,
+            updatedAt: now,
+          }
+          await db.customers.add(customer)
+        }
       }
 
       const prepared: {
@@ -162,6 +221,7 @@ export async function postSale(input: PostSaleInput): Promise<PostSaleResult> {
         input: PostSaleLineInput
         valuation: InventoryValuationState
         averageUnitCost: string
+        minimumSellingPrice?: string
       }[] = []
 
       for (const line of input.lines) {
@@ -180,36 +240,22 @@ export async function postSale(input: PostSaleInput): Promise<PostSaleResult> {
 
         const pricingPolicy = await db.pricingPolicies.get(product.id)
 
-        if (pricingPolicy?.minimumSellingPrice) {
-          const enteredPrice = new Amount(line.unitPrice)
-          const minimumPrice = new Amount(pricingPolicy.minimumSellingPrice)
-
-          if (
-            !enteredPrice.isFinite() ||
-            !minimumPrice.isFinite() ||
-            enteredPrice.lt(minimumPrice)
-          ) {
-            throw new Error(
-              `Selling price for ${product.shopNameEn} is below its configured minimum.`,
-            )
-          }
-        }
-
         prepared.push({
           product,
           input: line,
           valuation,
           averageUnitCost,
+          minimumSellingPrice: pricingPolicy?.minimumSellingPrice,
         })
       }
 
       const calculation = calculateSale(
-        prepared.map(({ input: line, averageUnitCost }) => ({
+        prepared.map(({ input: line, averageUnitCost, minimumSellingPrice }) => ({
           id: line.id,
           quantity: line.quantity,
           unitPrice: line.unitPrice,
           unitCost: averageUnitCost,
-          minimumUnitPrice: undefined,
+          minimumUnitPrice: minimumSellingPrice,
           discount: line.discount,
         })),
         input.invoiceDiscount,
@@ -294,8 +340,9 @@ export async function postSale(input: PostSaleInput): Promise<PostSaleResult> {
         receiptCode,
         invoiceMode: 'non_gst_receipt',
         status: 'completed',
-        customerName: cleanOptional(input.customerName),
-        customerPhone: cleanOptional(input.customerPhone),
+        customerId: customer?.id,
+        customerName: customer?.name ?? enteredCustomerName,
+        customerPhone: customer?.phone ?? enteredCustomerPhone,
         subtotalBeforeDiscounts: calculation.subtotalBeforeDiscounts,
         lineDiscountTotal: calculation.lineDiscountTotal,
         subtotalAfterLineDiscounts: calculation.subtotalAfterLineDiscounts,
@@ -305,12 +352,14 @@ export async function postSale(input: PostSaleInput): Promise<PostSaleResult> {
         balanceDue: calculation.balanceDue,
         totalCostOfGoods: totalCostOfGoods.toFixed(2),
         grossProfit: grossProfit.toFixed(2),
+        returnedAmount: '0.00',
+        refundedAmount: '0.00',
         createdAt: now,
       }
 
       let payment: SalePayment | undefined
 
-      if (new Amount(calculation.amountPaid).isPositive()) {
+      if (new Amount(calculation.amountPaid).gt(0)) {
         if (!input.paymentMethod) {
           throw new Error('Select a payment method for the amount received.')
         }

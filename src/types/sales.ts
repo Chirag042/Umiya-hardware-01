@@ -1,4 +1,8 @@
-export type SalesInvoiceStatus = 'completed' | 'voided'
+export type SalesInvoiceStatus =
+  | 'completed'
+  | 'partially_returned'
+  | 'returned'
+  | 'voided'
 
 export type PaymentMethod =
   | 'cash'
@@ -12,6 +16,7 @@ export interface SalesInvoice {
   receiptCode: string
   invoiceMode: 'non_gst_receipt'
   status: SalesInvoiceStatus
+  customerId?: string
   customerName?: string
   customerPhone?: string
   subtotalBeforeDiscounts: string
@@ -23,6 +28,8 @@ export interface SalesInvoice {
   balanceDue: string
   totalCostOfGoods: string
   grossProfit: string
+  returnedAmount?: string
+  refundedAmount?: string
   createdAt: string
   voidedAt?: string
   voidReason?: string
@@ -49,6 +56,37 @@ export interface SalesLine {
 export interface SalePayment {
   id: string
   invoiceId: string
+  amount: string
+  method: PaymentMethod
+  createdAt: string
+}
+
+export interface SaleReturn {
+  id: string
+  saleId: string
+  reason: string
+  returnAmount: string
+  refundAmount: string
+  createdAt: string
+}
+
+export interface SaleReturnLine {
+  id: string
+  returnId: string
+  saleLineId: string
+  productId: string
+  productNameSnapshot: string
+  skuSnapshot: string
+  quantity: string
+  unitSnapshot: string
+  returnAmount: string
+  costReturned: string
+}
+
+export interface SaleRefund {
+  id: string
+  saleId: string
+  returnId: string
   amount: string
   method: PaymentMethod
   createdAt: string

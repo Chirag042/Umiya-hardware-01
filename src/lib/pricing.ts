@@ -6,6 +6,7 @@ const Amount = Decimal.clone({
 })
 
 const moneyPattern = /^\d+(?:\.\d{1,2})?$/
+const unitCostPattern = /^\d+(?:\.\d{1,6})?$/
 const percentagePattern = /^\d+(?:\.\d{1,2})?$/
 
 export type ProfitTarget =
@@ -24,11 +25,18 @@ export interface TaxBreakdown {
   totalPrice: string
 }
 
-function parseAmount(value: string, fieldName: string): Decimal {
+function parseAmount(
+  value: string,
+  fieldName: string,
+  pattern = moneyPattern,
+  precisionDescription = '2 decimal places',
+): Decimal {
   const clean = value.trim()
 
-  if (!moneyPattern.test(clean)) {
-    throw new Error(`${fieldName} must be a non-negative amount with up to 2 decimal places.`)
+  if (!pattern.test(clean)) {
+    throw new Error(
+      `${fieldName} must be a non-negative amount with up to ${precisionDescription}.`,
+    )
   }
 
   const amount = new Amount(clean)
@@ -60,7 +68,12 @@ export function calculateSellingPrice(
   actualCost: string,
   target: ProfitTarget,
 ): SellingPriceResult {
-  const cost = parseAmount(actualCost, 'Actual cost')
+  const cost = parseAmount(
+    actualCost,
+    'Actual cost',
+    unitCostPattern,
+    '6 decimal places',
+  )
   let recommendedPrice: Decimal
 
   if (target.kind === 'gross_margin') {

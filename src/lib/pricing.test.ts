@@ -32,6 +32,19 @@ describe('selling price calculations', () => {
     })
   })
 
+  it('accepts six-decimal weighted-average unit costs', () => {
+    expect(
+      calculateSellingPrice('1.234567', {
+        kind: 'gross_margin',
+        value: '20',
+      }),
+    ).toEqual({
+      recommendedPrice: '1.54',
+      expectedGrossProfit: '0.31',
+      expectedGrossMarginPercent: '20.13',
+    })
+  })
+
   it('rejects a 100 percent gross margin target', () => {
     expect(() =>
       calculateSellingPrice('100.00', {

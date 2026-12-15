@@ -1,0 +1,268 @@
+.customers-page {
+  display: grid;
+  gap: 20px;
+}
+
+.customers-heading h2 {
+  margin: 0;
+  font-size: 1.7rem;
+}
+
+.customers-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 330px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.customers-sidebar,
+.customers-main {
+  display: grid;
+  gap: 18px;
+}
+
+.customers-card {
+  display: grid;
+  gap: 14px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+}
+
+.customers-card h3 {
+  margin: 0;
+}
+
+.customers-label {
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.customers-label input,
+.customers-label select {
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: inherit;
+  background: white;
+}
+
+.customers-label input:focus,
+.customers-label select:focus {
+  outline: 2px solid #bfdbfe;
+  border-color: var(--primary);
+}
+
+.customers-list {
+  display: grid;
+  max-height: 400px;
+  overflow: auto;
+}
+
+.customers-list-row {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  padding: 12px 10px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  color: inherit;
+  background: white;
+  cursor: pointer;
+  text-align: left;
+}
+
+.customers-list-row:hover,
+.customers-list-row.is-selected {
+  background: #f8fafc;
+}
+
+.customers-list-row span,
+.customers-muted {
+  color: var(--muted);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.customers-muted {
+  margin: 0;
+}
+
+.customers-ledger-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.customers-ledger-heading h3 {
+  margin: 0;
+}
+
+.customers-outstanding {
+  display: grid;
+  gap: 4px;
+  text-align: right;
+}
+
+.customers-outstanding span,
+.customers-invoice-heading span {
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.customers-outstanding strong {
+  font-size: 1.35rem;
+}
+
+.customers-invoices {
+  display: grid;
+  gap: 12px;
+}
+
+.customers-invoice {
+  display: grid;
+  gap: 12px;
+  padding: 15px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: #fbfdff;
+}
+
+.customers-invoice-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.customers-invoice-heading > div {
+  display: grid;
+  gap: 4px;
+}
+
+.customers-invoice-total {
+  text-align: right;
+}
+
+.customers-invoice-total strong {
+  font-size: 1.08rem;
+}
+
+.customers-invoice-summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 0.88rem;
+}
+
+.customers-invoice-summary dt {
+  color: var(--muted);
+}
+
+.customers-invoice-summary dd {
+  margin: 0;
+  text-align: right;
+}
+
+.customers-payment-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.customers-payment-history span {
+  padding: 5px 8px;
+  border-radius: 7px;
+  background: #f1f5f9;
+  color: #475569;
+  font-size: 0.8rem;
+}
+
+.customers-secondary,
+.customers-submit {
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.customers-secondary {
+  justify-self: start;
+  color: #1e40af;
+  background: #eff6ff;
+}
+
+.customers-submit {
+  color: white;
+  background: var(--primary);
+}
+
+.customers-secondary:disabled,
+.customers-submit:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.customers-payment-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.customers-payment-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.customers-error,
+.customers-success {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 9px;
+  line-height: 1.45;
+}
+
+.customers-error {
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.customers-success {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+@media (max-width: 800px) {
+  .customers-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 520px) {
+  .customers-ledger-heading {
+    flex-direction: column;
+  }
+
+  .customers-outstanding {
+    text-align: left;
+  }
+
+  .customers-payment-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .customers-payment-actions {
+    flex-wrap: wrap;
+  }
+}

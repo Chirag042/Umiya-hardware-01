@@ -1,34 +1,27 @@
-# React + TypeScript + Vite
+# Umiya Hardware Business Management
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A local-first business management app for the Umiya Hardware catalogue, inventory, purchasing, pricing, and sales.
 
-Currently, two official plugins are available:
+## Sales & billing
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The Sales & Billing module creates non-GST receipts for active products. It supports searchable product selection, editable quantities and prices, line and invoice discounts, customer details, partial or full payment, and balance-due tracking. Completing a sale atomically saves the receipt, its lines and payment, posts stock movements, and updates weighted-average inventory valuation.
 
-## React Compiler
+Sales are blocked when stock is insufficient or unvalued, a product is archived, or a configured minimum selling price is not met. Receipts can be printed from the completed-sale confirmation. Recent receipts can be searched and opened to inspect their line items, payments, returns, and refunds. Partial or full returns restore stock at the original sale cost; any refund due is recorded separately from the original payment and is posted atomically with the return. The app does not calculate or display GST.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Customer accounts and receivables
 
-## Expanding the Oxlint configuration
+Named customers entered at checkout are linked to a customer account; existing accounts can be selected for new sales. The Customers & Receivables page shows each account's receipt ledger and outstanding balance. Later collections are recorded as separate payment entries, cannot exceed the remaining balance, and update only the receipt's amount-paid and balance-due fields—not its sale totals or cost of goods. Existing named receipts are linked to customer accounts when the database upgrades.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## Sales reports
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+The Reports page summarizes receipts by sale date and separately totals payment collections, returns, and refunds by their recorded transaction dates. It also shows current outstanding balances across receipts and the top products sold in the selected period. Gross profit and product sales are based on original receipt lines before later returns; returned goods and refunds are displayed separately.
+
+## Development
+
+```sh
+npm run dev
+npm run build
+npm run lint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
-"# Umiya-hardware-Fresh" 
-"# Umiya-hardware-Fresh" 
+Application data is stored locally in IndexedDB in the current browser.
