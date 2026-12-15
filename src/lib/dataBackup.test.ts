@@ -81,6 +81,29 @@ describe('local database backups', () => {
       'Backup store "inventoryValuations" row 1 has an unsupported "status" value.',
     )
 
+    const invalidMeasurement = structuredClone(backup)
+    invalidMeasurement.data.products = [
+      {
+        id: 'product-a',
+        originalName: 'Product',
+        shopNameEn: 'Product',
+        shopNameGu: '',
+        sku: '',
+        categoryId: 'category-a',
+        stockUnit: 'Piece',
+        purchaseUnit: 'Box',
+        purchaseToStockFactor: '1',
+        minimumStockQuantity: '0',
+        weightPerPurchaseUnitKg: '0',
+        isArchived: false,
+        createdAt: '2026-01-01T00:00:00.000Z',
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      },
+    ]
+    expect(() => validateDatabaseBackup(invalidMeasurement)).toThrow(
+      'Backup store "products" row 1 has an invalid "weightPerPurchaseUnitKg".',
+    )
+
     const invalidRelation = structuredClone(backup)
     invalidRelation.data.salesLines = [
       {

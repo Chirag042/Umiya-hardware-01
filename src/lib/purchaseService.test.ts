@@ -210,6 +210,122 @@ describe('postPurchase', () => {
     })
   })
 
+  it('derives weight and volume allocation bases from product measurements', async () => {
+    const productA = {
+      ...makeProduct('product-a', 'Product A'),
+      weightPerPurchaseUnitKg: '2',
+      volumePerPurchaseUnitL: '1',
+    }
+    const productB = {
+      ...makeProduct('product-b', 'Product B'),
+      weightPerPurchaseUnitKg: '1',
+      volumePerPurchaseUnitL: '3',
+    }
+    await db.products.bulkAdd([productA, productB])
+
+    await postPurchase({
+      id: 'purchase-dimension-allocation-test',
+      supplierName: 'Test Supplier',
+      supplierInvoiceNumber: 'INV-DIM-001',
+      purchaseDate: '2026-12-08',
+      lines: [
+        {
+          id: 'line-a',
+          productId: 'product-a',
+          quantityPurchaseUnit: '2',
+          unitPriceExcludingTax: '100',
+          purchaseTaxAmount: '0',
+          recoverableTaxAmount: '0',
+        },
+        {
+          id: 'line-b',
+          productId: 'product-b',
+          quantityPurchaseUnit: '1',
+          unitPriceExcludingTax: '100',
+          purchaseTaxAmount: '0',
+          recoverableTaxAmount: '0',
+        },
+      ],
+      expenses: [
+        {
+          id: 'expense-weight',
+          description: 'Weighted freight',
+          amount: '100.00',
+          allocationMethod: 'weight',
+        },
+        {
+          id: 'expense-volume',
+          description: 'Volumetric freight',
+          amount: '40.00',
+          allocationMethod: 'volume',
+        },
+      ],
+    })
+
+    const allocations = (await db.expenseAllocations.toArray()).sort(
+      (a, b) =>
+        a.purchaseExpenseId.localeCompare(b.purchaseExpenseId) ||
+        a.purchaseLineId.localeCompare(b.purchaseLineId),
+    )
+    expect(allocations.map(({ purchaseExpenseId, purchaseLineId, basisValue, allocatedAmount }) => ({
+      purchaseExpenseId,
+      purchaseLineId,
+      basisValue,
+      allocatedAmount,
+    }))).toEqual([
+      {
+        purchaseExpenseId: 'expense-volume',
+        purchaseLineId: 'line-a',
+        basisValue: '2.000000000000',
+        allocatedAmount: '16.00',
+      },
+      {
+        purchaseExpenseId: 'expense-volume',
+        purchaseLineId: 'line-b',
+        basisValue: '3.000000000000',
+        allocatedAmount: '24.00',
+      },
+      {
+        purchaseExpenseId: 'expense-weight',
+        purchaseLineId: 'line-a',
+        basisValue: '4.000000000000',
+        allocatedAmount: '80.00',
+      },
+      {
+        purchaseExpenseId: 'expense-weight',
+        purchaseLineId: 'line-b',
+        basisValue: '1.000000000000',
+        allocatedAmount: '20.00',
+      },
+    ])
+  })
+
+  it('rejects dimension-based allocation when a product measurement is missing', async () => {
+    await db.products.add(makeProduct('product-a', 'Product A'))
+
+    const input = {
+      ...makePurchase(
+        'purchase-missing-dimension-test',
+        'line-missing-dimension',
+        'product-a',
+      ),
+      expenses: [
+        {
+          id: 'expense-weight-required',
+          description: 'Freight',
+          amount: '10.00',
+          allocationMethod: 'weight' as const,
+        },
+      ],
+    }
+
+    await expect(postPurchase(input)).rejects.toThrow(
+      'A weight basis is required for purchase line line-missing-dimension.',
+    )
+    expect(await db.purchases.get(input.id)).toBeUndefined()
+    expect(await db.stockMovements.count()).toBe(0)
+  })
+
   it('rolls back the purchase, stock movements, and valuation if saving a line fails', async () => {
     await db.products.add(makeProduct('product-a', 'Product A'))
     await db.purchaseLines.add(makeExistingPurchaseLine('line-collision'))

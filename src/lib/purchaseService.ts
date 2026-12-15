@@ -33,8 +33,6 @@ export interface PurchaseLineInput {
   unitPriceExcludingTax: string
   purchaseTaxAmount: string
   recoverableTaxAmount: string
-  weight?: string
-  volume?: string
 }
 
 export interface PurchaseExpenseInput {
@@ -93,9 +91,10 @@ function money(value: Decimal): Decimal {
 
 function basisForExpense(
   method: ExpenseAllocationMethod,
-  line: PurchaseLineInput,
   lineValue: Decimal,
   quantityStockUnit: Decimal,
+  weightBasis: Decimal | undefined,
+  volumeBasis: Decimal | undefined,
   manualAmount: string | undefined,
 ): string {
   switch (method) {
@@ -104,9 +103,9 @@ function basisForExpense(
     case 'quantity':
       return quantityStockUnit.toFixed(6)
     case 'weight':
-      return line.weight ?? ''
+      return weightBasis?.toFixed(12) ?? ''
     case 'volume':
-      return line.volume ?? ''
+      return volumeBasis?.toFixed(12) ?? ''
     case 'equal':
       return '1'
     case 'manual':
@@ -302,6 +301,22 @@ export async function postPurchase(
         }
 
         const lineValue = money(purchaseQuantity.times(unitPrice))
+        const weightPerPurchaseUnit = product.weightPerPurchaseUnitKg
+          ? parseDecimal(
+              product.weightPerPurchaseUnitKg,
+              quantityPattern,
+              `Weight per purchase unit for ${product.shopNameEn}`,
+              true,
+            )
+          : undefined
+        const volumePerPurchaseUnit = product.volumePerPurchaseUnitL
+          ? parseDecimal(
+              product.volumePerPurchaseUnitL,
+              quantityPattern,
+              `Volume per purchase unit for ${product.shopNameEn}`,
+              true,
+            )
+          : undefined
 
         preparedLines.push({
           input: line,
@@ -312,6 +327,8 @@ export async function postPurchase(
           recoverableTax: money(recoverableTax),
           quantityStockUnit,
           lineValue,
+          weightBasis: weightPerPurchaseUnit?.times(purchaseQuantity),
+          volumeBasis: volumePerPurchaseUnit?.times(purchaseQuantity),
         })
       }
 
@@ -324,8 +341,8 @@ export async function postPurchase(
           lineId: line.input.id,
           purchaseValue: line.lineValue.toFixed(2),
           quantity: line.quantityStockUnit.toFixed(6),
-          weight: line.input.weight,
-          volume: line.input.volume,
+          weight: line.weightBasis?.toFixed(12),
+          volume: line.volumeBasis?.toFixed(12),
           manualAmount: expense.manualAmountsByLine?.[line.input.id] ?? '0',
         }))
 
@@ -372,9 +389,10 @@ export async function postPurchase(
             purchaseLineId: allocation.lineId,
             basisValue: basisForExpense(
               expense.allocationMethod,
-              prepared.input,
               prepared.lineValue,
               prepared.quantityStockUnit,
+              prepared.weightBasis,
+              prepared.volumeBasis,
               manualAmount,
             ),
             allocatedAmount: allocatedAmount.toFixed(2),

@@ -25,6 +25,9 @@ const tableNames = [
   'operatingExpenses',
   'suppliers',
   'supplierPayments',
+  'purchaseReturns',
+  'purchaseReturnLines',
+  'supplierCredits',
 ] as const
 
 export type BackupTableName = (typeof tableNames)[number]
@@ -209,6 +212,35 @@ const requiredFields: Record<BackupTableName, string[]> = {
     'method',
     'createdAt',
   ],
+  purchaseReturns: [
+    'id',
+    'purchaseId',
+    'supplierId',
+    'reason',
+    'creditAmount',
+    'costRemoved',
+    'createdAt',
+  ],
+  purchaseReturnLines: [
+    'id',
+    'returnId',
+    'purchaseLineId',
+    'productId',
+    'productNameSnapshot',
+    'skuSnapshot',
+    'quantity',
+    'unitSnapshot',
+    'creditAmount',
+    'costRemoved',
+  ],
+  supplierCredits: [
+    'id',
+    'supplierId',
+    'purchaseId',
+    'returnId',
+    'amount',
+    'createdAt',
+  ],
 }
 
 const booleanFields: Partial<Record<BackupTableName, string[]>> = {
@@ -344,6 +376,25 @@ function readTableRows(
         )
       }
     }
+    if (tableName === 'products') {
+      for (const field of [
+        'weightPerPurchaseUnitKg',
+        'volumePerPurchaseUnitL',
+      ]) {
+        if (!(field in rawRow)) continue
+        const value = rawRow[field]
+        if (
+          typeof value !== 'string' ||
+          !/^\d+(?:\.\d{1,6})?$/.test(value) ||
+          !Number.isFinite(Number(value)) ||
+          Number(value) <= 0
+        ) {
+          throw new Error(
+            `Backup store "products" row ${index + 1} has an invalid "${field}".`,
+          )
+        }
+      }
+    }
     for (const [field, values] of Object.entries(enumFields[tableName] ?? {})) {
       if (
         typeof rawRow[field] !== 'string' ||
@@ -401,6 +452,7 @@ function validateRelations(data: BackupData): void {
   const salesLines = ids('salesLines')
   const returns = ids('saleReturns')
   const suppliers = ids('suppliers')
+  const purchaseReturns = ids('purchaseReturns')
 
   const requireReference = (
     rows: unknown[],
@@ -440,6 +492,28 @@ function validateRelations(data: BackupData): void {
   requireReference(data.saleRefunds, 'returnId', returns, 'saleRefunds')
   requireReference(data.supplierPayments, 'supplierId', suppliers, 'supplierPayments')
   requireReference(data.supplierPayments, 'purchaseId', purchases, 'supplierPayments')
+  requireReference(data.purchaseReturns, 'purchaseId', purchases, 'purchaseReturns')
+  requireReference(data.purchaseReturns, 'supplierId', suppliers, 'purchaseReturns')
+  requireReference(
+    data.purchaseReturnLines,
+    'returnId',
+    purchaseReturns,
+    'purchaseReturnLines',
+  )
+  requireReference(
+    data.purchaseReturnLines,
+    'purchaseLineId',
+    purchaseLines,
+    'purchaseReturnLines',
+  )
+  requireReference(data.supplierCredits, 'supplierId', suppliers, 'supplierCredits')
+  requireReference(data.supplierCredits, 'purchaseId', purchases, 'supplierCredits')
+  requireReference(
+    data.supplierCredits,
+    'returnId',
+    purchaseReturns,
+    'supplierCredits',
+  )
 }
 
 export function validateDatabaseBackup(

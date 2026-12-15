@@ -16,6 +16,8 @@ interface ProductDraft {
   purchaseUnit: string
   purchaseToStockFactor: string
   minimumStockQuantity: string
+  weightPerPurchaseUnitKg: string
+  volumePerPurchaseUnitL: string
 }
 
 const emptyDraft: ProductDraft = {
@@ -32,6 +34,8 @@ const emptyDraft: ProductDraft = {
   purchaseUnit: 'Piece',
   purchaseToStockFactor: '1',
   minimumStockQuantity: '0',
+  weightPerPurchaseUnitKg: '',
+  volumePerPurchaseUnitL: '',
 }
 
 function normalize(value: string): string {
@@ -112,6 +116,8 @@ function ProductsPage() {
       purchaseUnit: product.purchaseUnit,
       purchaseToStockFactor: product.purchaseToStockFactor,
       minimumStockQuantity: product.minimumStockQuantity,
+      weightPerPurchaseUnitKg: product.weightPerPurchaseUnitKg ?? '',
+      volumePerPurchaseUnitL: product.volumePerPurchaseUnitL ?? '',
     })
     setEditingId(product.id)
     setError('')
@@ -132,6 +138,8 @@ function ProductsPage() {
       purchaseUnit: draft.purchaseUnit.trim(),
       purchaseToStockFactor: draft.purchaseToStockFactor.trim(),
       minimumStockQuantity: draft.minimumStockQuantity.trim(),
+      weightPerPurchaseUnitKg: draft.weightPerPurchaseUnitKg.trim(),
+      volumePerPurchaseUnitL: draft.volumePerPurchaseUnitL.trim(),
     }
 
     if (!clean.originalName || !clean.shopNameEn || !clean.categoryId) {
@@ -151,6 +159,22 @@ function ProductsPage() {
 
     if (!validDecimal(clean.minimumStockQuantity, true)) {
       setError('Minimum stock must be zero or greater, with up to 6 decimal places.')
+      return
+    }
+
+    if (
+      clean.weightPerPurchaseUnitKg &&
+      !validDecimal(clean.weightPerPurchaseUnitKg, false)
+    ) {
+      setError('Weight per purchase unit must be greater than zero, with up to 6 decimal places.')
+      return
+    }
+
+    if (
+      clean.volumePerPurchaseUnitL &&
+      !validDecimal(clean.volumePerPurchaseUnitL, false)
+    ) {
+      setError('Volume per purchase unit must be greater than zero, with up to 6 decimal places.')
       return
     }
 
@@ -226,6 +250,10 @@ function ProductsPage() {
             purchaseUnit: clean.purchaseUnit,
             purchaseToStockFactor: clean.purchaseToStockFactor,
             minimumStockQuantity: clean.minimumStockQuantity,
+            weightPerPurchaseUnitKg:
+              clean.weightPerPurchaseUnitKg || undefined,
+            volumePerPurchaseUnitL:
+              clean.volumePerPurchaseUnitL || undefined,
             isArchived: current?.isArchived ?? false,
             createdAt: current?.createdAt ?? now,
             updatedAt: now,
@@ -435,6 +463,30 @@ function ProductsPage() {
                 updateDraft('minimumStockQuantity', event.target.value)
               }
               required
+            />
+          </label>
+
+          <label className="brand-label">
+            Weight per {draft.purchaseUnit || 'purchase unit'} (kg, optional)
+            <input
+              inputMode="decimal"
+              value={draft.weightPerPurchaseUnitKg}
+              onChange={(event) =>
+                updateDraft('weightPerPurchaseUnitKg', event.target.value)
+              }
+              placeholder="Used for freight allocation"
+            />
+          </label>
+
+          <label className="brand-label">
+            Volume per {draft.purchaseUnit || 'purchase unit'} (L, optional)
+            <input
+              inputMode="decimal"
+              value={draft.volumePerPurchaseUnitL}
+              onChange={(event) =>
+                updateDraft('volumePerPurchaseUnitL', event.target.value)
+              }
+              placeholder="Used for freight allocation"
             />
           </label>
 
