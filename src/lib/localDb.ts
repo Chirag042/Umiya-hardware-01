@@ -15,6 +15,9 @@ import type {
 import type { InventoryValuation } from '../types/inventory'
 import type { ProductPricingPolicy } from '../types/pricing'
 import type { Customer } from '../types/customer'
+import type { OperatingExpense } from '../types/operatingExpense'
+import type { Supplier, SupplierPayment } from '../types/supplier'
+import { normalizeSupplierName } from './supplierFormatting'
 import {
   normalizeCustomerName,
   normalizeCustomerPhone,
@@ -47,6 +50,9 @@ class UmiyaDatabase extends Dexie {
   saleReturnLines!: Table<SaleReturnLine, string>
   saleRefunds!: Table<SaleRefund, string>
   customers!: Table<Customer, string>
+  operatingExpenses!: Table<OperatingExpense, string>
+  suppliers!: Table<Supplier, string>
+  supplierPayments!: Table<SupplierPayment, string>
 
   constructor() {
     super('UmiyaHardware')
@@ -226,6 +232,96 @@ class UmiyaDatabase extends Dexie {
 
           await customerTable.add(customer)
           await invoiceTable.update(invoice.id, { customerId: customer.id })
+        }
+      })
+
+    this.version(9).stores({
+      categories: 'id, nameEn, parentId, isActive',
+      brands: 'id, name, isActive',
+      productTypes: 'id, name, categoryId, isActive',
+      products:
+        'id, shopNameEn, shopNameGu, originalName, sku, categoryId, brandId, productTypeId, isArchived',
+      stockMovements:
+        'id, productId, movementType, occurredAt, referenceType, referenceId',
+      purchases: 'id, status, purchaseDate, supplierName, supplierInvoiceNumber',
+      purchaseLines: 'id, purchaseId, productId',
+      purchaseExpenses: 'id, purchaseId, allocationMethod',
+      expenseAllocations: 'id, purchaseExpenseId, purchaseLineId',
+      inventoryValuations: 'productId, status, updatedAt',
+      pricingPolicies: 'productId, targetKind, updatedAt',
+      salesInvoices:
+        'id, &receiptCode, status, customerId, createdAt, customerPhone',
+      salesLines: 'id, invoiceId, productId',
+      salePayments: 'id, invoiceId, method, createdAt',
+      saleReturns: 'id, saleId, createdAt',
+      saleReturnLines: 'id, returnId, saleLineId, productId',
+      saleRefunds: 'id, saleId, returnId, createdAt',
+      customers: 'id, name, normalizedName, phone, &normalizedPhone, createdAt',
+      operatingExpenses: 'id, expenseDate, category, paymentMethod, createdAt',
+    })
+
+    this.version(10)
+      .stores({
+        categories: 'id, nameEn, parentId, isActive',
+        brands: 'id, name, isActive',
+        productTypes: 'id, name, categoryId, isActive',
+        products:
+          'id, shopNameEn, shopNameGu, originalName, sku, categoryId, brandId, productTypeId, isArchived',
+        stockMovements:
+          'id, productId, movementType, occurredAt, referenceType, referenceId',
+        purchases:
+          'id, status, supplierId, purchaseDate, supplierName, supplierInvoiceNumber',
+        purchaseLines: 'id, purchaseId, productId',
+        purchaseExpenses: 'id, purchaseId, allocationMethod',
+        expenseAllocations: 'id, purchaseExpenseId, purchaseLineId',
+        inventoryValuations: 'productId, status, updatedAt',
+        pricingPolicies: 'productId, targetKind, updatedAt',
+        salesInvoices:
+          'id, &receiptCode, status, customerId, createdAt, customerPhone',
+        salesLines: 'id, invoiceId, productId',
+        salePayments: 'id, invoiceId, method, createdAt',
+        saleReturns: 'id, saleId, createdAt',
+        saleReturnLines: 'id, returnId, saleLineId, productId',
+        saleRefunds: 'id, saleId, returnId, createdAt',
+        customers: 'id, name, normalizedName, phone, &normalizedPhone, createdAt',
+        operatingExpenses: 'id, expenseDate, category, paymentMethod, createdAt',
+        suppliers: 'id, name, &normalizedName, phone, createdAt',
+        supplierPayments: 'id, supplierId, purchaseId, method, createdAt',
+      })
+      .upgrade(async (transaction) => {
+        const purchaseTable = transaction.table('purchases')
+        const supplierTable = transaction.table('suppliers')
+        const purchases = (await purchaseTable.toArray()) as Purchase[]
+        const suppliersByName = new Map<string, Supplier>()
+
+        for (const purchase of purchases) {
+          const normalizedName = normalizeSupplierName(purchase.supplierName)
+          if (!normalizedName) continue
+
+          let supplier = suppliersByName.get(normalizedName)
+          if (!supplier) {
+            supplier = await supplierTable
+              .where('normalizedName')
+              .equals(normalizedName)
+              .first() as Supplier | undefined
+          }
+
+          if (!supplier) {
+            const timestamp = purchase.createdAt
+            supplier = {
+              id: crypto.randomUUID(),
+              name: purchase.supplierName.trim().normalize('NFKC').replace(/\s+/g, ' '),
+              normalizedName,
+              createdAt: timestamp,
+              updatedAt: timestamp,
+            }
+            await supplierTable.add(supplier)
+          }
+
+          suppliersByName.set(normalizedName, supplier)
+          if (purchase.supplierId !== supplier.id) {
+            await purchaseTable.update(purchase.id, { supplierId: supplier.id })
+          }
         }
       })
   }

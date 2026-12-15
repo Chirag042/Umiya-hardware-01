@@ -4,9 +4,11 @@ import type {
   SalePayment,
   SaleRefund,
   SaleReturn,
+  SaleReturnLine,
   SalesInvoice,
   SalesLine,
 } from '../types/sales'
+import type { OperatingExpense } from '../types/operatingExpense'
 
 const invoice = (
   id: string,
@@ -79,6 +81,27 @@ describe('sales report aggregation', () => {
       method: 'cash',
       createdAt: '2026-01-17T10:00:00.000Z',
     }
+    const returnLine: SaleReturnLine = {
+      id: 'return-line',
+      returnId: 'return',
+      saleLineId: 'active-hammer',
+      productId: 'hammer',
+      productNameSnapshot: 'hammer',
+      skuSnapshot: 'hammer-sku',
+      quantity: '0.5',
+      unitSnapshot: 'Piece',
+      returnAmount: '10.00',
+      costReturned: '4.00',
+    }
+    const expense: OperatingExpense = {
+      id: 'rent',
+      expenseDate: '2026-01-17',
+      category: 'rent',
+      description: 'Shop rent',
+      amount: '12.50',
+      paymentMethod: 'cash',
+      createdAt: '2026-01-17T10:00:00.000Z',
+    }
 
     expect(
       calculateSalesReport({
@@ -89,7 +112,9 @@ describe('sales report aggregation', () => {
         ],
         periodPayments: [payment, voidPayment],
         periodReturns: [saleReturn],
+        periodReturnLines: [returnLine],
         periodRefunds: [refund],
+        periodExpenses: [expense],
         allInvoices: [activeInvoice, voidInvoice],
       }),
     ).toEqual({
@@ -99,7 +124,11 @@ describe('sales report aggregation', () => {
       grossProfitBeforeReturns: '50.00',
       collectionsTotal: '20.00',
       returnsTotal: '10.00',
+      returnedStockCost: '4.00',
       refundsTotal: '5.00',
+      operatingExpensesTotal: '12.50',
+      grossProfitAfterReturns: '44.00',
+      netOperatingResult: '31.50',
       currentOutstanding: '60.00',
       topProducts: [
         {
@@ -123,7 +152,9 @@ describe('sales report aggregation', () => {
         periodLines: [],
         periodPayments: [],
         periodReturns: [],
+        periodReturnLines: [],
         periodRefunds: [],
+        periodExpenses: [],
         allInvoices: [current, older],
       }).currentOutstanding,
     ).toBe('75.25')
@@ -138,7 +169,9 @@ describe('sales report aggregation', () => {
         periodLines: [],
         periodPayments: [],
         periodReturns: [],
+        periodReturnLines: [],
         periodRefunds: [],
+        periodExpenses: [],
         allInvoices: [invalid],
       }),
     ).toThrow('Stored invoice total is invalid.')

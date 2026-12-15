@@ -13,6 +13,8 @@ import type {
   PurchaseExpense,
   PurchaseLine,
 } from '../types/purchase'
+import type { Supplier } from '../types/supplier'
+import { normalizeSupplierName } from './supplierFormatting'
 import type { StockMovement } from '../types/catalog'
 
 const Amount = Decimal.clone({
@@ -47,6 +49,7 @@ export interface PostPurchaseInput {
   /** Generate once for this purchase and retain it if retrying. */
   id: string
   supplierName: string
+  supplierId?: string
   supplierInvoiceNumber?: string
   purchaseDate: string
   lines: PurchaseLineInput[]
@@ -204,10 +207,40 @@ export async function postPurchase(
       db.expenseAllocations,
       db.stockMovements,
       db.inventoryValuations,
+      db.suppliers,
     ],
     async () => {
       if (await db.purchases.get(purchaseId)) {
         throw new Error('This purchase ID has already been used.')
+      }
+
+      const normalizedSupplierName = normalizeSupplierName(supplierName)
+      let supplier: Supplier | undefined
+      if (input.supplierId) {
+        supplier = await db.suppliers.get(input.supplierId)
+        if (
+          !supplier ||
+          supplier.normalizedName !== normalizedSupplierName
+        ) {
+          throw new Error('The selected supplier account does not match the supplier name.')
+        }
+      } else {
+        supplier = await db.suppliers
+          .where('normalizedName')
+          .equals(normalizedSupplierName)
+          .first()
+      }
+
+      if (!supplier) {
+        const now = new Date().toISOString()
+        supplier = {
+          id: crypto.randomUUID(),
+          name: supplierName,
+          normalizedName: normalizedSupplierName,
+          createdAt: now,
+          updatedAt: now,
+        }
+        await db.suppliers.add(supplier)
       }
 
       const preparedLines = []
@@ -389,7 +422,8 @@ export async function postPurchase(
 
       const purchase: Purchase = {
         id: purchaseId,
-        supplierName,
+        supplierId: supplier.id,
+        supplierName: supplier.name,
         supplierInvoiceNumber,
         purchaseDate: input.purchaseDate,
         status: 'posted',

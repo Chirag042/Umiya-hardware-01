@@ -51,7 +51,23 @@ function ReportsPage() {
         },
         { label: 'Payments collected', value: formatCurrency(report.collectionsTotal) },
         { label: 'Goods returned', value: formatCurrency(report.returnsTotal) },
+        {
+          label: 'Returned stock cost restored',
+          value: formatCurrency(report.returnedStockCost),
+        },
         { label: 'Refunds issued', value: formatCurrency(report.refundsTotal) },
+        {
+          label: 'Operating expenses',
+          value: formatCurrency(report.operatingExpensesTotal),
+        },
+        {
+          label: 'Gross profit after returns',
+          value: formatCurrency(report.grossProfitAfterReturns),
+        },
+        {
+          label: 'Net operating result',
+          value: formatCurrency(report.netOperatingResult),
+        },
         {
           label: 'Current outstanding',
           value: formatCurrency(report.currentOutstanding),
@@ -67,7 +83,9 @@ function ReportsPage() {
           <h2>Sales reports</h2>
           <p className="reports-description">
             Sales use receipt dates; payments, returns, and refunds use their
-            recorded dates. Outstanding is the current balance across receipts.
+            recorded dates; expenses use expense dates. Net operating result
+            subtracts recorded returns and operating expenses from gross profit,
+            before taxes and other non-operating items. Outstanding is current.
           </p>
         </div>
       </header>

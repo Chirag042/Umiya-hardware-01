@@ -1,6 +1,6 @@
 # Umiya Hardware Business Management
 
-A local-first business management app for the Umiya Hardware catalogue, inventory, purchasing, pricing, and sales.
+A local-first business management app for the Umiya Hardware catalogue, inventory, purchasing, pricing, sales, and operating expenses.
 
 ## Sales & billing
 
@@ -14,7 +14,19 @@ Named customers entered at checkout are linked to a customer account; existing a
 
 ## Sales reports
 
-The Reports page summarizes receipts by sale date and separately totals payment collections, returns, and refunds by their recorded transaction dates. It also shows current outstanding balances across receipts and the top products sold in the selected period. Gross profit and product sales are based on original receipt lines before later returns; returned goods and refunds are displayed separately.
+The Reports page summarizes receipts by sale date and separately totals payment collections, returns, and refunds by their recorded transaction dates. It also shows current outstanding balances across receipts and the top products sold in the selected period. Gross profit before returns uses original receipt values; gross profit after returns adjusts for returned goods and their restored stock cost. Net operating result subtracts operating expenses and is a management summary before taxes and other non-operating items.
+
+## Operating expenses
+
+The Expenses page records day-to-day operating expenses by date, category, payee, amount, and payment method. These are stored separately from purchase expenses allocated to inventory landed cost. Expenses appear in the selected-period ledger and are included in the Reports summary.
+
+## Supplier accounts and payables
+
+Posted purchases are linked to supplier accounts using normalized supplier names; existing purchase records are linked during the database upgrade. The Suppliers & Payables page shows each supplier's posted invoices, payments, and outstanding balances. Later payments are recorded against an invoice, cannot exceed its remaining balance, and do not change inventory valuation. Payables use the purchase line values plus entered invoice tax; separately allocated freight and landed costs remain inventory costs rather than supplier invoice amounts.
+
+## Cashbook
+
+The Cashbook combines recorded sale collections, supplier payments, operating expenses, and customer refunds for a selected date range. It reports money received, money paid, and net movement; it is not a bank or cash balance because no opening balance is recorded. Credit sales, unpaid supplier invoices, and returns without an actual refund are not counted as cash transactions.
 
 ## Development
 

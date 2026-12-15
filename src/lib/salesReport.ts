@@ -4,9 +4,11 @@ import type {
   SalePayment,
   SaleRefund,
   SaleReturn,
+  SaleReturnLine,
   SalesInvoice,
   SalesLine,
 } from '../types/sales'
+import type { OperatingExpense } from '../types/operatingExpense'
 
 const Amount = Decimal.clone({
   precision: 40,
@@ -38,7 +40,11 @@ export interface SalesReport {
   grossProfitBeforeReturns: string
   collectionsTotal: string
   returnsTotal: string
+  returnedStockCost: string
   refundsTotal: string
+  operatingExpensesTotal: string
+  grossProfitAfterReturns: string
+  netOperatingResult: string
   currentOutstanding: string
   topProducts: TopSellingProduct[]
 }
@@ -48,7 +54,9 @@ interface SalesReportRecords {
   periodLines: SalesLine[]
   periodPayments: SalePayment[]
   periodReturns: SaleReturn[]
+  periodReturnLines: SaleReturnLine[]
   periodRefunds: SaleRefund[]
+  periodExpenses: OperatingExpense[]
   allInvoices: SalesInvoice[]
 }
 
@@ -118,6 +126,10 @@ export function calculateSalesReport(records: SalesReportRecords): SalesReport {
   const refunds = records.periodRefunds.filter(
     (refund) => activeInvoiceById.get(refund.saleId)?.status !== 'voided',
   )
+  const activeReturnIds = new Set(returns.map((saleReturn) => saleReturn.id))
+  const returnLines = records.periodReturnLines.filter((line) =>
+    activeReturnIds.has(line.returnId),
+  )
 
   const productTotals = new Map<
     string,
@@ -144,6 +156,25 @@ export function calculateSalesReport(records: SalesReportRecords): SalesReport {
   const currentOutstanding = records.allInvoices
     .filter((invoice) => invoice.status !== 'voided')
     .map((invoice) => invoice.balanceDue)
+  const grossProfitBeforeReturns = sumMoney(
+    activeInvoices.map((invoice) => invoice.grossProfit),
+    'gross profit',
+  )
+  const returnsTotal = sumMoney(
+    returns.map((saleReturn) => saleReturn.returnAmount),
+    'return amount',
+  )
+  const returnedStockCost = sumMoney(
+    returnLines.map((line) => line.costReturned),
+    'returned stock cost',
+  )
+  const operatingExpensesTotal = sumMoney(
+    records.periodExpenses.map((expense) => expense.amount),
+    'operating expense',
+  )
+  const grossProfitAfterReturns = grossProfitBeforeReturns
+    .minus(returnsTotal)
+    .plus(returnedStockCost)
 
   return {
     invoiceCount: activeInvoices.length,
@@ -158,22 +189,22 @@ export function calculateSalesReport(records: SalesReportRecords): SalesReport {
       ]),
       'invoice discount',
     ).toFixed(2),
-    grossProfitBeforeReturns: sumMoney(
-      activeInvoices.map((invoice) => invoice.grossProfit),
-      'gross profit',
-    ).toFixed(2),
+    grossProfitBeforeReturns: grossProfitBeforeReturns.toFixed(2),
     collectionsTotal: sumMoney(
       payments.map((payment) => payment.amount),
       'payment amount',
     ).toFixed(2),
-    returnsTotal: sumMoney(
-      returns.map((saleReturn) => saleReturn.returnAmount),
-      'return amount',
-    ).toFixed(2),
+    returnsTotal: returnsTotal.toFixed(2),
+    returnedStockCost: returnedStockCost.toFixed(2),
     refundsTotal: sumMoney(
       refunds.map((refund) => refund.amount),
       'refund amount',
     ).toFixed(2),
+    operatingExpensesTotal: operatingExpensesTotal.toFixed(2),
+    grossProfitAfterReturns: grossProfitAfterReturns.toFixed(2),
+    netOperatingResult: grossProfitAfterReturns
+      .minus(operatingExpensesTotal)
+      .toFixed(2),
     currentOutstanding: sumMoney(currentOutstanding, 'balance due').toFixed(2),
     topProducts: [...productTotals.entries()]
       .map(([productId, item]) => ({
@@ -195,7 +226,14 @@ export async function getSalesReport(
   endDate: string,
 ): Promise<SalesReport> {
   const bounds = toLocalDateBounds(startDate, endDate)
-  const [periodInvoices, periodPayments, periodReturns, periodRefunds, allInvoices] =
+  const [
+    periodInvoices,
+    periodPayments,
+    periodReturns,
+    periodRefunds,
+    periodExpenses,
+    allInvoices,
+  ] =
     await Promise.all([
       db.salesInvoices
         .where('createdAt')
@@ -213,20 +251,31 @@ export async function getSalesReport(
         .where('createdAt')
         .between(bounds.start, bounds.end, true, false)
         .toArray(),
+      db.operatingExpenses
+        .where('expenseDate')
+        .between(startDate, endDate, true, true)
+        .toArray(),
       db.salesInvoices.toArray(),
     ])
   const invoiceIds = periodInvoices.map((invoice) => invoice.id)
+  const returnIds = periodReturns.map((saleReturn) => saleReturn.id)
   const periodLines =
     invoiceIds.length === 0
       ? []
       : await db.salesLines.where('invoiceId').anyOf(invoiceIds).toArray()
+  const periodReturnLines =
+    returnIds.length === 0
+      ? []
+      : await db.saleReturnLines.where('returnId').anyOf(returnIds).toArray()
 
   return calculateSalesReport({
     periodInvoices,
     periodLines,
     periodPayments,
     periodReturns,
+    periodReturnLines,
     periodRefunds,
+    periodExpenses,
     allInvoices,
   })
 }
