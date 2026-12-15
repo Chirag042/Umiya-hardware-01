@@ -28,6 +28,10 @@ Posted purchases are linked to supplier accounts using normalized supplier names
 
 The Cashbook combines recorded sale collections, supplier payments, operating expenses, and customer refunds for a selected date range. It reports money received, money paid, and net movement; it is not a bank or cash balance because no opening balance is recorded. Credit sales, unpaid supplier invoices, and returns without an actual refund are not counted as cash transactions.
 
+## Backup and restore
+
+The Backup & Restore page exports all local IndexedDB tables into a versioned JSON backup. Restores validate schema, records, unique keys, and core relationships before replacing local data in one transaction. Backups are not encrypted; protect downloaded files because they contain business and customer information. Restore supports the same database schema version only.
+
 ## Development
 
 ```sh
