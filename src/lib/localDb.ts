@@ -14,7 +14,19 @@ import type {
 } from '../types/purchase'
 import type { InventoryValuation } from '../types/inventory'
 import type { ProductPricingPolicy } from '../types/pricing'
-import type { SalePayment, SalesInvoice, SalesLine } from '../types/sales'
+import type { Customer } from '../types/customer'
+import {
+  normalizeCustomerName,
+  normalizeCustomerPhone,
+} from './customerFormatting'
+import type {
+  SalePayment,
+  SaleRefund,
+  SaleReturn,
+  SaleReturnLine,
+  SalesInvoice,
+  SalesLine,
+} from '../types/sales'
 
 class UmiyaDatabase extends Dexie {
   categories!: Table<Category, string>
@@ -31,6 +43,10 @@ class UmiyaDatabase extends Dexie {
   salesInvoices!: Table<SalesInvoice, string>
   salesLines!: Table<SalesLine, string>
   salePayments!: Table<SalePayment, string>
+  saleReturns!: Table<SaleReturn, string>
+  saleReturnLines!: Table<SaleReturnLine, string>
+  saleRefunds!: Table<SaleRefund, string>
+  customers!: Table<Customer, string>
 
   constructor() {
     super('UmiyaHardware')
@@ -116,6 +132,102 @@ class UmiyaDatabase extends Dexie {
       salesLines: 'id, invoiceId, productId',
       salePayments: 'id, invoiceId, method, createdAt',
     })
+
+    this.version(7).stores({
+      categories: 'id, nameEn, parentId, isActive',
+      brands: 'id, name, isActive',
+      productTypes: 'id, name, categoryId, isActive',
+      products:
+        'id, shopNameEn, shopNameGu, originalName, sku, categoryId, brandId, productTypeId, isArchived',
+      stockMovements:
+        'id, productId, movementType, occurredAt, referenceType, referenceId',
+      purchases: 'id, status, purchaseDate, supplierName, supplierInvoiceNumber',
+      purchaseLines: 'id, purchaseId, productId',
+      purchaseExpenses: 'id, purchaseId, allocationMethod',
+      expenseAllocations: 'id, purchaseExpenseId, purchaseLineId',
+      inventoryValuations: 'productId, status, updatedAt',
+      pricingPolicies: 'productId, targetKind, updatedAt',
+      salesInvoices: 'id, &receiptCode, status, createdAt, customerPhone',
+      salesLines: 'id, invoiceId, productId',
+      salePayments: 'id, invoiceId, method, createdAt',
+      saleReturns: 'id, saleId, createdAt',
+      saleReturnLines: 'id, returnId, saleLineId, productId',
+      saleRefunds: 'id, saleId, returnId, createdAt',
+    })
+
+    this.version(8)
+      .stores({
+        categories: 'id, nameEn, parentId, isActive',
+        brands: 'id, name, isActive',
+        productTypes: 'id, name, categoryId, isActive',
+        products:
+          'id, shopNameEn, shopNameGu, originalName, sku, categoryId, brandId, productTypeId, isArchived',
+        stockMovements:
+          'id, productId, movementType, occurredAt, referenceType, referenceId',
+        purchases: 'id, status, purchaseDate, supplierName, supplierInvoiceNumber',
+        purchaseLines: 'id, purchaseId, productId',
+        purchaseExpenses: 'id, purchaseId, allocationMethod',
+        expenseAllocations: 'id, purchaseExpenseId, purchaseLineId',
+        inventoryValuations: 'productId, status, updatedAt',
+        pricingPolicies: 'productId, targetKind, updatedAt',
+        salesInvoices:
+          'id, &receiptCode, status, customerId, createdAt, customerPhone',
+        salesLines: 'id, invoiceId, productId',
+        salePayments: 'id, invoiceId, method, createdAt',
+        saleReturns: 'id, saleId, createdAt',
+        saleReturnLines: 'id, returnId, saleLineId, productId',
+        saleRefunds: 'id, saleId, returnId, createdAt',
+        customers: 'id, name, normalizedName, phone, &normalizedPhone, createdAt',
+      })
+      .upgrade(async (transaction) => {
+        const invoiceTable = transaction.table('salesInvoices')
+        const customerTable = transaction.table('customers')
+        const invoices = (await invoiceTable.toArray()) as SalesInvoice[]
+
+        for (const invoice of invoices) {
+          if (invoice.customerId) continue
+
+          const name = invoice.customerName?.trim() ?? ''
+          const phone = invoice.customerPhone?.trim() ?? ''
+
+          if (!name && !phone) continue
+
+          const normalizedPhone = normalizeCustomerPhone(phone)
+          const normalizedName = normalizeCustomerName(
+            name || `Customer ${phone}`,
+          )
+          const existingCustomer = normalizedPhone
+            ? await customerTable
+                .where('normalizedPhone')
+                .equals(normalizedPhone)
+                .first()
+            : await customerTable
+                .where('normalizedName')
+                .equals(normalizedName)
+                .first()
+
+          if (existingCustomer) {
+            await invoiceTable.update(invoice.id, {
+              customerId: existingCustomer.id,
+            })
+            continue
+          }
+
+          const createdAt = invoice.createdAt
+          const customer: Customer = {
+            id: crypto.randomUUID(),
+            name: name || `Customer ${phone}`,
+            normalizedName,
+            phone: phone || undefined,
+            normalizedPhone,
+            createdAt,
+            updatedAt: createdAt,
+          }
+
+          await customerTable.add(customer)
+          await invoiceTable.update(invoice.id, { customerId: customer.id })
+        }
+      })
   }
 }
 
