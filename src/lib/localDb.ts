@@ -11,6 +11,9 @@ import type {
   Purchase,
   PurchaseExpense,
   PurchaseLine,
+  PurchaseReturn,
+  PurchaseReturnLine,
+  SupplierCredit,
 } from '../types/purchase'
 import type { InventoryValuation } from '../types/inventory'
 import type { ProductPricingPolicy } from '../types/pricing'
@@ -53,6 +56,9 @@ class UmiyaDatabase extends Dexie {
   operatingExpenses!: Table<OperatingExpense, string>
   suppliers!: Table<Supplier, string>
   supplierPayments!: Table<SupplierPayment, string>
+  purchaseReturns!: Table<PurchaseReturn, string>
+  purchaseReturnLines!: Table<PurchaseReturnLine, string>
+  supplierCredits!: Table<SupplierCredit, string>
 
   constructor() {
     super('UmiyaHardware')
@@ -324,6 +330,37 @@ class UmiyaDatabase extends Dexie {
           }
         }
       })
+
+    this.version(11).stores({
+      categories: 'id, nameEn, parentId, isActive',
+      brands: 'id, name, isActive',
+      productTypes: 'id, name, categoryId, isActive',
+      products:
+        'id, shopNameEn, shopNameGu, originalName, sku, categoryId, brandId, productTypeId, isArchived',
+      stockMovements:
+        'id, productId, movementType, occurredAt, referenceType, referenceId',
+      purchases:
+        'id, status, supplierId, purchaseDate, supplierName, supplierInvoiceNumber',
+      purchaseLines: 'id, purchaseId, productId',
+      purchaseExpenses: 'id, purchaseId, allocationMethod',
+      expenseAllocations: 'id, purchaseExpenseId, purchaseLineId',
+      inventoryValuations: 'productId, status, updatedAt',
+      pricingPolicies: 'productId, targetKind, updatedAt',
+      salesInvoices:
+        'id, &receiptCode, status, customerId, createdAt, customerPhone',
+      salesLines: 'id, invoiceId, productId',
+      salePayments: 'id, invoiceId, method, createdAt',
+      saleReturns: 'id, saleId, createdAt',
+      saleReturnLines: 'id, returnId, saleLineId, productId',
+      saleRefunds: 'id, saleId, returnId, createdAt',
+      customers: 'id, name, normalizedName, phone, &normalizedPhone, createdAt',
+      operatingExpenses: 'id, expenseDate, category, paymentMethod, createdAt',
+      suppliers: 'id, name, &normalizedName, phone, createdAt',
+      supplierPayments: 'id, supplierId, purchaseId, method, createdAt',
+      purchaseReturns: 'id, purchaseId, supplierId, createdAt',
+      purchaseReturnLines: 'id, returnId, purchaseLineId, productId',
+      supplierCredits: 'id, supplierId, purchaseId, returnId, createdAt',
+    })
   }
 }
 

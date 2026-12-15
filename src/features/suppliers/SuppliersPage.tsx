@@ -6,7 +6,9 @@ import {
   getSupplierLedger,
   recordSupplierPayment,
 } from '../../lib/supplierService'
+import { postPurchaseReturn } from '../../lib/purchaseReturnService'
 import type { PaymentMethod } from '../../types/sales'
+import type { PurchaseLine } from '../../types/purchase'
 import './suppliers.css'
 
 const paymentMethods: { value: PaymentMethod; label: string }[] = [
@@ -60,6 +62,21 @@ function SuppliersPage() {
   const [paymentSuccess, setPaymentSuccess] = useState('')
   const [isPaying, setIsPaying] = useState(false)
   const paymentLock = useRef(false)
+  const [returnPurchaseId, setReturnPurchaseId] = useState('')
+  const [returnReason, setReturnReason] = useState('')
+  const [returnId, setReturnId] = useState(() => crypto.randomUUID())
+  const [returnQuantities, setReturnQuantities] = useState<Record<string, string>>({})
+  const [returnError, setReturnError] = useState('')
+  const [returnSuccess, setReturnSuccess] = useState('')
+  const [isReturning, setIsReturning] = useState(false)
+  const returnLock = useRef(false)
+  const returnLines = useLiveQuery<PurchaseLine[]>(
+    () =>
+      returnPurchaseId
+        ? db.purchaseLines.where('purchaseId').equals(returnPurchaseId).toArray()
+        : Promise.resolve([]),
+    [returnPurchaseId],
+  )
 
   const filteredSuppliers = (suppliers ?? []).filter((supplier) =>
     `${supplier.name} ${supplier.phone ?? ''}`
@@ -118,6 +135,54 @@ function SuppliersPage() {
     } finally {
       paymentLock.current = false
       setIsPaying(false)
+    }
+  }
+
+  function startReturn(purchaseId: string) {
+    setReturnPurchaseId(purchaseId)
+    setReturnReason('')
+    setReturnQuantities({})
+    setReturnError('')
+    setReturnSuccess('')
+  }
+
+  async function submitPurchaseReturn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (returnLock.current || !returnPurchaseId) return
+    const lines = (returnLines ?? [])
+      .filter((line) => Number(returnQuantities[line.id] ?? 0) > 0)
+      .map((line) => ({
+        purchaseLineId: line.id,
+        quantity: returnQuantities[line.id].trim(),
+      }))
+    if (lines.length === 0) {
+      setReturnError('Enter a quantity for at least one purchase line.')
+      return
+    }
+
+    returnLock.current = true
+    setIsReturning(true)
+    setReturnError('')
+    setReturnSuccess('')
+    try {
+      const result = await postPurchaseReturn({
+        id: returnId,
+        purchaseId: returnPurchaseId,
+        reason: returnReason,
+        lines,
+      })
+      setReturnSuccess(
+        `${money(result.credit.amount)} supplier credit recorded for ${result.lines.length} line(s).`,
+      )
+      setReturnPurchaseId('')
+      setReturnReason('')
+      setReturnQuantities({})
+      setReturnId(crypto.randomUUID())
+    } catch (failure) {
+      setReturnError(message(failure))
+    } finally {
+      returnLock.current = false
+      setIsReturning(false)
     }
   }
 
@@ -269,6 +334,20 @@ function SuppliersPage() {
                               ))}
                             </div>
                           )}
+                          {ledger.credits
+                            .filter((credit) => credit.purchaseId === purchase.id)
+                            .length > 0 && (
+                            <div className="suppliers-payment-history">
+                              {ledger.credits
+                                .filter((credit) => credit.purchaseId === purchase.id)
+                                .map((credit) => (
+                                  <span key={credit.id}>
+                                    Credit {money(credit.amount)} ·{' '}
+                                    {new Date(credit.createdAt).toLocaleString()}
+                                  </span>
+                                ))}
+                            </div>
+                          )}
                           {Number(purchase.balanceDue) > 0 && (
                             <button
                               className="suppliers-secondary"
@@ -278,6 +357,14 @@ function SuppliersPage() {
                               Record payment
                             </button>
                           )}
+                          <button
+                            className="suppliers-secondary"
+                            type="button"
+                            onClick={() => startReturn(purchase.id)}
+                            disabled={isReturning}
+                          >
+                            Return goods
+                          </button>
                         </article>
                       )
                     })}
@@ -327,6 +414,60 @@ function SuppliersPage() {
                       type="button"
                       onClick={() => setPurchaseId('')}
                       disabled={isPaying}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </form>
+              )}
+              {returnPurchaseId && (
+                <form className="suppliers-card" onSubmit={submitPurchaseReturn}>
+                  <h3>Return goods to supplier</h3>
+                  <p className="suppliers-muted">
+                    Quantities use the purchase stock unit. Each return reduces stock,
+                    inventory value, and the supplier payable.
+                  </p>
+                  <label className="suppliers-label">
+                    Reason
+                    <input
+                      value={returnReason}
+                      onChange={(event) => setReturnReason(event.target.value)}
+                      maxLength={200}
+                      required
+                    />
+                  </label>
+                  <div className="suppliers-invoices">
+                    {(returnLines ?? []).map((line) => (
+                      <label className="suppliers-label" key={line.id}>
+                        {line.productNameSnapshot} ({line.stockUnitSnapshot}) — purchased{' '}
+                        {line.quantityStockUnit}
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.000001"
+                          value={returnQuantities[line.id] ?? ''}
+                          onChange={(event) =>
+                            setReturnQuantities((current) => ({
+                              ...current,
+                              [line.id]: event.target.value,
+                            }))
+                          }
+                          placeholder="Return quantity"
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  {returnError && <p className="suppliers-error" role="alert">{returnError}</p>}
+                  {returnSuccess && <p className="suppliers-success" role="status">{returnSuccess}</p>}
+                  <div className="suppliers-actions">
+                    <button className="suppliers-submit" type="submit" disabled={isReturning}>
+                      {isReturning ? 'Posting…' : 'Post return'}
+                    </button>
+                    <button
+                      className="suppliers-secondary"
+                      type="button"
+                      onClick={() => setReturnPurchaseId('')}
+                      disabled={isReturning}
                     >
                       Cancel
                     </button>

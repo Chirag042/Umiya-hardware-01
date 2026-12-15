@@ -24,6 +24,8 @@ The Expenses page records day-to-day operating expenses by date, category, payee
 
 Posted purchases are linked to supplier accounts using normalized supplier names; existing purchase records are linked during the database upgrade. The Suppliers & Payables page shows each supplier's posted invoices, payments, and outstanding balances. Later payments are recorded against an invoice, cannot exceed its remaining balance, and do not change inventory valuation. Payables use the purchase line values plus entered invoice tax; separately allocated freight and landed costs remain inventory costs rather than supplier invoice amounts.
 
+Purchase returns can be posted from the supplier ledger for purchased stock quantities. Each return requires a unique ID, verifies the remaining purchase quantity and stock unit, removes stock with weighted-average valuation, and creates an idempotent supplier credit that reduces the invoice payable. Returns do not change later supplier payments retroactively.
+
 ## Cashbook
 
 The Cashbook combines recorded sale collections, supplier payments, operating expenses, and customer refunds for a selected date range. It reports money received, money paid, and net movement; it is not a bank or cash balance because no opening balance is recorded. Credit sales, unpaid supplier invoices, and returns without an actual refund are not counted as cash transactions.

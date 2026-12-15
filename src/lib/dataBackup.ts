@@ -25,6 +25,9 @@ const tableNames = [
   'operatingExpenses',
   'suppliers',
   'supplierPayments',
+  'purchaseReturns',
+  'purchaseReturnLines',
+  'supplierCredits',
 ] as const
 
 export type BackupTableName = (typeof tableNames)[number]
@@ -207,6 +210,35 @@ const requiredFields: Record<BackupTableName, string[]> = {
     'purchaseId',
     'amount',
     'method',
+    'createdAt',
+  ],
+  purchaseReturns: [
+    'id',
+    'purchaseId',
+    'supplierId',
+    'reason',
+    'creditAmount',
+    'costRemoved',
+    'createdAt',
+  ],
+  purchaseReturnLines: [
+    'id',
+    'returnId',
+    'purchaseLineId',
+    'productId',
+    'productNameSnapshot',
+    'skuSnapshot',
+    'quantity',
+    'unitSnapshot',
+    'creditAmount',
+    'costRemoved',
+  ],
+  supplierCredits: [
+    'id',
+    'supplierId',
+    'purchaseId',
+    'returnId',
+    'amount',
     'createdAt',
   ],
 }
@@ -401,6 +433,7 @@ function validateRelations(data: BackupData): void {
   const salesLines = ids('salesLines')
   const returns = ids('saleReturns')
   const suppliers = ids('suppliers')
+  const purchaseReturns = ids('purchaseReturns')
 
   const requireReference = (
     rows: unknown[],
@@ -440,6 +473,28 @@ function validateRelations(data: BackupData): void {
   requireReference(data.saleRefunds, 'returnId', returns, 'saleRefunds')
   requireReference(data.supplierPayments, 'supplierId', suppliers, 'supplierPayments')
   requireReference(data.supplierPayments, 'purchaseId', purchases, 'supplierPayments')
+  requireReference(data.purchaseReturns, 'purchaseId', purchases, 'purchaseReturns')
+  requireReference(data.purchaseReturns, 'supplierId', suppliers, 'purchaseReturns')
+  requireReference(
+    data.purchaseReturnLines,
+    'returnId',
+    purchaseReturns,
+    'purchaseReturnLines',
+  )
+  requireReference(
+    data.purchaseReturnLines,
+    'purchaseLineId',
+    purchaseLines,
+    'purchaseReturnLines',
+  )
+  requireReference(data.supplierCredits, 'supplierId', suppliers, 'supplierCredits')
+  requireReference(data.supplierCredits, 'purchaseId', purchases, 'supplierCredits')
+  requireReference(
+    data.supplierCredits,
+    'returnId',
+    purchaseReturns,
+    'supplierCredits',
+  )
 }
 
 export function validateDatabaseBackup(

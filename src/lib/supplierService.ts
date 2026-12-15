@@ -1,7 +1,11 @@
 import Decimal from 'decimal.js'
 import { db } from './localDb'
 import { normalizeSupplierName, normalizeSupplierPhone } from './supplierFormatting'
-import type { Purchase, PurchaseLine } from '../types/purchase'
+import type {
+  Purchase,
+  PurchaseLine,
+  SupplierCredit,
+} from '../types/purchase'
 import type { Supplier, SupplierPayment } from '../types/supplier'
 import type { PaymentMethod } from '../types/sales'
 
@@ -34,6 +38,7 @@ export interface SupplierLedger {
   supplier: Supplier
   purchases: SupplierLedgerPurchase[]
   payments: SupplierPayment[]
+  credits: SupplierCredit[]
   totalPurchased: string
   totalPaid: string
   totalOutstanding: string
@@ -79,20 +84,29 @@ function buildLedgerPurchase(
   purchase: Purchase,
   lines: PurchaseLine[],
   payments: SupplierPayment[],
+  credits: SupplierCredit[] = [],
 ): SupplierLedgerPurchase {
   const invoiceTotal = toPurchaseTotal(lines)
   const amountPaid = payments.reduce(
     (total, payment) => total.plus(parseMoney(payment.amount, 'supplier payment')),
     new Amount(0),
   )
-  if (amountPaid.gt(invoiceTotal)) {
-    throw new Error('Supplier payments exceed the purchase invoice total.')
+  const credited = credits.reduce(
+    (total, credit) => total.plus(parseMoney(credit.amount, 'supplier credit')),
+    new Amount(0),
+  )
+  const payable = invoiceTotal.minus(credited)
+  if (payable.isNegative()) {
+    throw new Error('Supplier credits exceed the purchase invoice total.')
   }
   return {
     ...purchase,
     invoiceTotal: invoiceTotal.toFixed(2),
     amountPaid: amountPaid.toFixed(2),
-    balanceDue: invoiceTotal.minus(amountPaid).toFixed(2),
+    balanceDue: Decimal.max(
+      payable.minus(amountPaid),
+      new Amount(0),
+    ).toFixed(2),
   }
 }
 
@@ -148,12 +162,13 @@ export async function getSupplierLedger(supplierId: string): Promise<SupplierLed
     .toArray())
     .filter((purchase) => purchase.status === 'posted')
   const purchaseIds = purchases.map((purchase) => purchase.id)
-  const [lines, payments] =
+  const [lines, payments, credits] =
     purchaseIds.length === 0
-      ? [[], []]
+      ? [[], [], []]
       : await Promise.all([
           db.purchaseLines.where('purchaseId').anyOf(purchaseIds).toArray(),
           db.supplierPayments.where('purchaseId').anyOf(purchaseIds).toArray(),
+          db.supplierCredits.where('purchaseId').anyOf(purchaseIds).toArray(),
         ])
   const linesByPurchase = new Map<string, PurchaseLine[]>()
   for (const line of lines) {
@@ -167,6 +182,12 @@ export async function getSupplierLedger(supplierId: string): Promise<SupplierLed
     grouped.push(payment)
     paymentsByPurchase.set(payment.purchaseId, grouped)
   }
+  const creditsByPurchase = new Map<string, SupplierCredit[]>()
+  for (const credit of credits) {
+    const grouped = creditsByPurchase.get(credit.purchaseId) ?? []
+    grouped.push(credit)
+    creditsByPurchase.set(credit.purchaseId, grouped)
+  }
 
   const ledgerPurchases = purchases
     .map((purchase) =>
@@ -174,12 +195,22 @@ export async function getSupplierLedger(supplierId: string): Promise<SupplierLed
         purchase,
         linesByPurchase.get(purchase.id) ?? [],
         paymentsByPurchase.get(purchase.id) ?? [],
+        creditsByPurchase.get(purchase.id) ?? [],
       ),
     )
     .sort((left, right) => right.purchaseDate.localeCompare(left.purchaseDate))
 
   const totalPurchased = ledgerPurchases.reduce(
-    (total, purchase) => total.plus(purchase.invoiceTotal),
+    (total, purchase) =>
+      total.plus(purchase.invoiceTotal).minus(
+        credits
+          .filter((credit) => credit.purchaseId === purchase.id)
+          .reduce(
+            (creditTotal, credit) =>
+              creditTotal.plus(parseMoney(credit.amount, 'supplier credit')),
+            new Amount(0),
+          ),
+      ),
     new Amount(0),
   )
   const totalPaid = payments.reduce(
@@ -190,9 +221,16 @@ export async function getSupplierLedger(supplierId: string): Promise<SupplierLed
     supplier,
     purchases: ledgerPurchases,
     payments: payments.sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
+    credits: credits.sort((left, right) => right.createdAt.localeCompare(left.createdAt)),
     totalPurchased: totalPurchased.toFixed(2),
     totalPaid: totalPaid.toFixed(2),
-    totalOutstanding: totalPurchased.minus(totalPaid).toFixed(2),
+    totalOutstanding: ledgerPurchases
+      .reduce(
+        (total, purchase) =>
+          total.plus(parseMoney(purchase.balanceDue, 'supplier balance')),
+        new Amount(0),
+      )
+      .toFixed(2),
   }
 }
 
@@ -209,7 +247,13 @@ export async function recordSupplierPayment(
 
   return db.transaction(
     'rw',
-    [db.suppliers, db.purchases, db.purchaseLines, db.supplierPayments],
+    [
+      db.suppliers,
+      db.purchases,
+      db.purchaseLines,
+      db.supplierPayments,
+      db.supplierCredits,
+    ],
     async () => {
       const existing = await db.supplierPayments.get(id)
       if (existing) {
@@ -226,9 +270,13 @@ export async function recordSupplierPayment(
           .where('purchaseId')
           .equals(purchase.id)
           .toArray()
+        const credits = await db.supplierCredits
+          .where('purchaseId')
+          .equals(purchase.id)
+          .toArray()
         return {
           payment: existing,
-          purchase: buildLedgerPurchase(purchase, lines, payments),
+          purchase: buildLedgerPurchase(purchase, lines, payments, credits),
           wasDuplicate: true,
         }
       }
@@ -245,11 +293,17 @@ export async function recordSupplierPayment(
         throw new Error('Purchase invoice does not belong to this supplier.')
       }
 
-      const [lines, priorPayments] = await Promise.all([
+      const [lines, priorPayments, priorCredits] = await Promise.all([
         db.purchaseLines.where('purchaseId').equals(purchase.id).toArray(),
         db.supplierPayments.where('purchaseId').equals(purchase.id).toArray(),
+        db.supplierCredits.where('purchaseId').equals(purchase.id).toArray(),
       ])
-      const ledgerPurchase = buildLedgerPurchase(purchase, lines, priorPayments)
+      const ledgerPurchase = buildLedgerPurchase(
+        purchase,
+        lines,
+        priorPayments,
+        priorCredits,
+      )
       const balanceDue = parseMoney(ledgerPurchase.balanceDue, 'purchase balance')
       if (amount.gt(balanceDue)) {
         throw new Error('Payment amount cannot exceed the purchase balance due.')
@@ -270,6 +324,7 @@ export async function recordSupplierPayment(
           purchase,
           lines,
           [...priorPayments, payment],
+          priorCredits,
         ),
         wasDuplicate: false,
       }
