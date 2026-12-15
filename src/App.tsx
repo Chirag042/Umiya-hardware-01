@@ -17,6 +17,9 @@ import ExpensesPage from './features/expenses/ExpensesPage'
 
 const SuppliersPage = lazy(() => import('./features/suppliers/SuppliersPage'))
 const CashbookPage = lazy(() => import('./features/cashbook/CashbookPage'))
+const DataManagementPage = lazy(
+  () => import('./features/data-management/DataManagementPage'),
+)
 
 const pages = [
   'Categories',
@@ -33,6 +36,7 @@ const pages = [
   'Expenses',
   'Suppliers & Payables',
   'Cashbook',
+  'Backup & Restore',
 ] as const
 
 type PageName = (typeof pages)[number]
@@ -76,6 +80,12 @@ function App() {
         return (
           <Suspense fallback={<p className="catalog-description">Loading cashbook…</p>}>
             <CashbookPage />
+          </Suspense>
+        )
+      case 'Backup & Restore':
+        return (
+          <Suspense fallback={<p className="catalog-description">Loading data management…</p>}>
+            <DataManagementPage />
           </Suspense>
         )
     }
