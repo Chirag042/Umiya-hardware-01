@@ -12,6 +12,7 @@ import ValuationPage from './features/inventory/ValuationPage'
 import PricingPage from './features/pricing/PricingPage'
 import SalesPage from './features/sales/SalesPage'
 import CustomersPage from './features/customers/CustomersPage'
+import ReportsPage from './features/reports/ReportsPage'
 
 const pages = [
   'Categories',
@@ -24,6 +25,7 @@ const pages = [
   'Pricing',
   'Sales & Billing',
   'Customers & Receivables',
+  'Reports',
 ] as const
 
 type PageName = (typeof pages)[number]
@@ -53,6 +55,8 @@ function App() {
         return <SalesPage />
       case 'Customers & Receivables':
         return <CustomersPage />
+      case 'Reports':
+        return <ReportsPage />
     }
   }
 

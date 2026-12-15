@@ -12,6 +12,10 @@ Sales are blocked when stock is insufficient or unvalued, a product is archived,
 
 Named customers entered at checkout are linked to a customer account; existing accounts can be selected for new sales. The Customers & Receivables page shows each account's receipt ledger and outstanding balance. Later collections are recorded as separate payment entries, cannot exceed the remaining balance, and update only the receipt's amount-paid and balance-due fields—not its sale totals or cost of goods. Existing named receipts are linked to customer accounts when the database upgrades.
 
+## Sales reports
+
+The Reports page summarizes receipts by sale date and separately totals payment collections, returns, and refunds by their recorded transaction dates. It also shows current outstanding balances across receipts and the top products sold in the selected period. Gross profit and product sales are based on original receipt lines before later returns; returned goods and refunds are displayed separately.
+
 ## Development
 
 ```sh
